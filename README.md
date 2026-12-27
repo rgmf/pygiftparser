@@ -21,5 +21,10 @@ with open('gift_file.txt', 'r') as myfile:
 
 From here you'll have `Gift` object into `gift_object` (see `pygiftparser/gift.py` file).
 
+For example, parsing `Capital of France? {=Paris#Correct!####See the map.}` gives
+`question.answer.options[0].feedback == 'Correct!'` and
+`question.general_feedback == 'See the map.'`. Without `####`, the question's
+`general_feedback` is `None`.
+
 # Hot to test the parser
 Inside `tests` folder there are several tests. You can run all of them executing the command `python -m unittest discover -v -s tests/`.

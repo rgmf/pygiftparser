@@ -17,7 +17,7 @@ class SemanticError(Exception):
 
 class QuestionFactory(object):
     @classmethod
-    def build(cls, raw_text, answer, text_continue, category):
+    def build(cls, raw_text, answer, text_continue, category, general_feedback=None):
         """
         Builds a Question object splitting name and text parts if needed.
         """
@@ -40,7 +40,8 @@ class QuestionFactory(object):
             .replace("\\{", "{")\
             .replace("\\}", "}")
         return Question(
-            name=name, text=text, answer=answer, text_continue=text_continue, category=category
+            name=name, text=text, answer=answer, text_continue=text_continue,
+            category=category, general_feedback=general_feedback
         )
 
 
@@ -95,6 +96,7 @@ class Question:
         self.text_continue = kwargs.get('text_continue', None)
         self.answer = kwargs.get('answer', None)
         self.category = kwargs.get('category', None)
+        self.general_feedback = kwargs.get('general_feedback', None)
 
 
     def is_missing_word(self):
@@ -112,6 +114,8 @@ class Question:
             res = res + '\n' + 'Category: None'
         res = res + '\n' + 'Type answer: ' + self.answer.__repr__()
         res = res + '\n' + str(self.answer) + '\n'
+        if self.general_feedback:
+            res = res + 'General feedback: ' + self.general_feedback + '\n'
         return res
 
 
