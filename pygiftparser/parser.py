@@ -19,6 +19,7 @@ tokens = (
     'QUESTIONC',
     'OPTION',
     'FEEDBACK',
+    'GENERAL_FEEDBACK',
     'TRUE',
     'FALSE',
     'NUMERICAL',
@@ -33,7 +34,7 @@ t_QUESTION   = r'([^\\{\\}]|\\.)+?(?={)'
 t_QUESTIOND  = r'([^\\{\\}]|\\.)+?(?=\n)|([^\\{\\}]|\\.)+$'
 t_QUESTIONC  = r'}.+(?=[\n])|}.+$'
 t_OPTION     = r'[ \t]*[=~]([^\\=\\~\\\#\\{\\}]|\\.)+?(?=[\=~\#\}])'
-t_FEEDBACK   = r'[ \t]*\#.*?(?=[\=~\}])'
+t_FEEDBACK   = r'[ \t]*\#([^\\=~}\n]|\\.)*?(?=[=~}]|\#{4})'
 t_TRUE       = r'[ \t]*\|TRUE[ \t]*'
 t_FALSE      = r'[ \t]*\|FALSE[ \t]*'
 t_NUMERICAL  = r'[ \t]*\#[+-]?((\d+(\.\d*)?)|(\.\d+))(:[+-]?((\d+(\.\d*)?)|(\.\d+)))?[ \t]*(?=[\#\}])'
@@ -42,6 +43,13 @@ t_MNUMERICAL = r'[ \t]*{[ \t]*\#[ \t]*(?=[=])'
 t_LBRACKET   = r'{'
 t_RBRACKET   = r'}'
 t_CATEGORY   = r'^\$CATEGORY:.*$'
+
+# Match the question-wide marker before the single '#' for option feedback.
+def t_GENERAL_FEEDBACK(t):
+    r'[ \t]*\#{4}([^\\}\n]|\\.)*(?=})'
+    t.value = t.value.strip()[4:].strip()
+    return t
+
 
 def t_newline(t):
     r'\n'
@@ -101,34 +109,43 @@ def p_expresion_question(p):
         )
         p[0] = question
     else:
-        answer = p[2]
+        answer, general_feedback = p[2]
         text_continue = p[3][1:].strip() if len(p) == 4 else None
         question = gift.QuestionFactory.build(
-            p[1].strip(), answer, text_continue, category
+            p[1].strip(), answer, text_continue, category, general_feedback
         )
         p[0] = question
 
 
+def p_expression_general_feedback(p):
+    """
+    general_feedback : GENERAL_FEEDBACK
+    general_feedback :
+    """
+    p[0] = p[1] if len(p) == 2 else None
+
+
 def p_expression_missing(p):
     """
-    missing : LBRACKET options
-    missing : LBRACKET numerical
+    missing : LBRACKET options general_feedback
+    missing : LBRACKET numerical general_feedback
     """
-    p[0] = gift.AnswerFactory.build(options=p[2])
+    p[0] = gift.AnswerFactory.build(options=p[2]), p[3]
 
 
 def p_expression_answer(p):
     """
-    answer : LBRACKET RBRACKET
-    answer : LBRACKET options RBRACKET
-    answer : LBRACKET truefalse RBRACKET
-    answer : LBRACKET numerical RBRACKET
-    answer : MNUMERICAL numerical RBRACKET
+    answer : missing RBRACKET
+    answer : LBRACKET general_feedback RBRACKET
+    answer : LBRACKET truefalse general_feedback RBRACKET
+    answer : MNUMERICAL multiple_numerical general_feedback RBRACKET
     """
     if len(p) == 3:
-        p[0] = gift.AnswerFactory.build(options=[])
+        p[0] = p[1]
     elif len(p) == 4:
-        p[0] = gift.AnswerFactory.build(options=p[2])
+        p[0] = gift.AnswerFactory.build(options=[]), p[2]
+    elif len(p) == 5:
+        p[0] = gift.AnswerFactory.build(options=p[2]), p[3]
 
 
 def p_expression_options(p):
@@ -173,14 +190,16 @@ def p_expression_numerical(p):
     numerical : RANGE FEEDBACK
     numerical : NUMERICAL
     numerical : RANGE
-    numerical : options
     """
     if len(p) == 3:
         p[0] = [ gift.Option(text=p[1].strip(), feedback=p[2][1:].strip()) ]
-    elif len(p) == 2 and isinstance(p[1], str):
+    elif len(p) == 2:
         p[0] = [ gift.Option(text=p[1].strip()) ]
-    elif len(p) == 2 and isinstance(p[1], list):
-        p[0] =  [ gift.Option(text='#' + opt.raw_text[1:], feedback=opt.feedback) for opt in p[1] ]
+
+
+def p_expression_multiple_numerical(p):
+    'multiple_numerical : options'
+    p[0] = [gift.Option(text='#' + opt.raw_text[1:], feedback=opt.feedback) for opt in p[1]]
 
 
 def p_error(p):
