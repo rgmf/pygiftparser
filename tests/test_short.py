@@ -4,6 +4,37 @@ from pygiftparser import parser
 from pygiftparser.gift import Short
 
 
+class TestCaseSensitiveShort(unittest.TestCase):
+    def test_directive_applies_to_next_question_only(self):
+        result = parser.parse(
+            '$question->usecase = 1;\n\n'
+            '::Capital::Capital of France? {=Paris}\n\n'
+            'Another question {=Answer}'
+        )
+        self.assertEqual(len(result.questions), 2)
+        first, second = result.questions
+        self.assertTrue(first.answer.case_sensitive)
+        self.assertEqual(first.answer.options[0].text, 'Paris')
+        self.assertFalse(second.answer.case_sensitive)
+
+    def test_explicit_zero_and_missing_word(self):
+        result = parser.parse(
+            '$question->usecase=0;\n\nFirst {=A}\n\n'
+            '$question->usecase = 1;\n\nThe {=Earth} is round.'
+        )
+        self.assertEqual(len(result.questions), 2)
+        self.assertFalse(result.questions[0].answer.case_sensitive)
+        self.assertTrue(result.questions[1].answer.case_sensitive)
+        self.assertTrue(result.questions[1].is_missing_word())
+
+    def test_directive_does_not_leak(self):
+        result = parser.parse('$question->usecase = 1;\n\nTrue? {T}\n\nNext {=A}')
+        self.assertEqual(len(result.questions), 2)
+        self.assertFalse(result.questions[1].answer.case_sensitive)
+        parser.parse('End {=A}\n\n$question->usecase = 1;')
+        self.assertFalse(parser.parse('New {=B}').questions[0].answer.case_sensitive)
+
+
 class TestShortQuestion(unittest.TestCase):
     def setUp(self):
         self.result = parser.parse('Question number 1 {=answer 1 =answer 2}')

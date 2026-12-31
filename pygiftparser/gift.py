@@ -211,6 +211,8 @@ class Matching(Answer):
 
 
 class Short(Answer):
+    case_sensitive = False
+
     def __repr__(self):
         return 'Short()'
 
