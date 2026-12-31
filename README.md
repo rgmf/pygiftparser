@@ -21,5 +21,18 @@ with open('gift_file.txt', 'r') as myfile:
 
 From here you'll have `Gift` object into `gift_object` (see `pygiftparser/gift.py` file).
 
+## Case-sensitive short answers
+
+Place the [GIFT case directive](https://docs.moodle.org/38/en/GIFT_format#Hints_and_Tips)
+in its own paragraph immediately before a short-answer question:
+
+```python
+quiz = parser.parse("$question->usecase = 1;\n\nCapital of France? {=Paris}")
+assert quiz.questions[0].answer.case_sensitive
+```
+
+The flag applies to the next question only. It defaults to `False` and
+does not alter the answer text. The directive itself is not a question.
+
 # Hot to test the parser
 Inside `tests` folder there are several tests. You can run all of them executing the command `python -m unittest discover -v -s tests/`.

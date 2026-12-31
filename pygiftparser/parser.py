@@ -1,4 +1,5 @@
 import argparse
+import re
 from ply import lex
 import ply.yacc as yacc
 
@@ -75,12 +76,10 @@ def p_expression_question_set(p):
     question_set : question_set question
     question_set : question
     """
-    if len(p) == 3 and isinstance(p[2], gift.Question):
-        gift_result.add(p[2])
-        p[0] = gift_result
-    elif len(p) == 2 and isinstance(p[1], gift.Question):
-        gift_result.add(p[1])
-        p[0] = gift_result
+    question = p[len(p) - 1]
+    if isinstance(question, gift.Question):
+        gift_result.add(question)
+    p[0] = gift_result
 
 
 def p_expresion_question(p):
@@ -95,6 +94,10 @@ def p_expresion_question(p):
         category = p[1][10:].strip()
         p[0] = category
     elif len(p) == 2:
+        directive = re.fullmatch(r'\$question->usecase\s*=\s*([01]);', p[1].strip())
+        if directive:
+            p.parser.case_sensitive = directive.group(1) == '1'
+            return
         answer = gift.AnswerFactory.build(None)
         question = gift.QuestionFactory.build(
             p[1].strip(), answer, None, category
@@ -102,11 +105,15 @@ def p_expresion_question(p):
         p[0] = question
     else:
         answer = p[2]
+        if isinstance(answer, gift.Short):
+            answer.case_sensitive = p.parser.case_sensitive
         text_continue = p[3][1:].strip() if len(p) == 4 else None
         question = gift.QuestionFactory.build(
             p[1].strip(), answer, text_continue, category
         )
         p[0] = question
+    if isinstance(p[0], gift.Question):
+        p.parser.case_sensitive = False
 
 
 def p_expression_missing(p):
@@ -203,4 +210,5 @@ def parse(s):
     category = None
 
     res = preprocessor.preprocess(s)
+    parser.case_sensitive = False
     return parser.parse(res)
